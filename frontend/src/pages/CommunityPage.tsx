@@ -124,6 +124,8 @@ export default function CommunityPage() {
     try {
       await joinCommunity(community.id, user.uid);
       setIsMember(true);
+      // 参加後にページをリロードして最新の状態を表示
+      window.location.reload();
     } catch (error) {
       console.error('Failed to join community:', error);
       alert('コミュニティに参加できませんでした');
@@ -265,6 +267,7 @@ export default function CommunityPage() {
              : ""
          }
             upvotes={post.upvotes || 0}
+            authorId={post.uid}
         />
 
           

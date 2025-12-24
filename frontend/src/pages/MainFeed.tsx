@@ -45,6 +45,8 @@ export default function MainFeed() {
           username={p.username ?? "名無し"}
           timestamp={p.timestamp ?? ""}
           communitySlug={p.communitySlug}
+          authorId={p.uid}
+          avatarUrl={p.avatarUrl}
         />
       ))}
     </div>

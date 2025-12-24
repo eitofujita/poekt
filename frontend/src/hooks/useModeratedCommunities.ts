@@ -14,14 +14,19 @@ export type ModCommunity = {
 export function useModeratedCommunities(uid?: string | null) {
   const [loading, setLoading] = useState(true);
   const [communities, setCommunities] = useState<ModCommunity[]>([]);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const fetchCommunities = useCallback(async () => {
     if (!uid) {
       setCommunities([]);
       setLoading(false);
+      setIsInitialLoad(false);
       return;
     }
-    setLoading(true);
+    // 初回ロード時のみloadingをtrueにする
+    if (isInitialLoad) {
+      setLoading(true);
+    }
 
     // ホストしているコミュニティを取得
     const hostQuery = query(
@@ -70,7 +75,8 @@ export function useModeratedCommunities(uid?: string | null) {
     
     setCommunities(Array.from(allCommunitiesMap.values()));
     setLoading(false);
-  }, [uid]);
+    setIsInitialLoad(false);
+  }, [uid, isInitialLoad]);
 
   useEffect(() => {
     if (!uid) return;

@@ -21,7 +21,10 @@ import GroupIcon from "@mui/icons-material/Group";
 import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useModeratedCommunities } from "../hooks/useModeratedCommunities";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { doc, getDoc, onSnapshot } from "firebase/firestore";
+import { db } from "../firebase";
+import PersonIcon from "@mui/icons-material/Person";
 
 interface Props {
   isOpen: boolean;
@@ -32,6 +35,60 @@ export default function Sidebar({ isOpen, toggleMenu }: Props) {
   const { user } = useAuth();
   const { communities, loading } = useModeratedCommunities(user?.uid);
   const [openMyCommunities, setOpenMyCommunities] = useState(false);
+  const [openFollowing, setOpenFollowing] = useState(false);
+  const [followingUsers, setFollowingUsers] = useState<any[]>([]);
+  const [loadingFollowing, setLoadingFollowing] = useState(true);
+
+  // フォロー中のユーザーをリアルタイムで取得
+  useEffect(() => {
+    if (!user) {
+      setFollowingUsers([]);
+      setLoadingFollowing(false);
+      return;
+    }
+
+    setLoadingFollowing(true);
+    const userRef = doc(db, "users", user.uid);
+    
+    const unsubscribe = onSnapshot(userRef, async (userDoc) => {
+      if (userDoc.exists()) {
+        const following = userDoc.data().following || [];
+        if (following.length > 0) {
+          try {
+            const usersData = await Promise.all(
+              following.map(async (userId: string) => {
+                const followUserDoc = await getDoc(doc(db, "users", userId));
+                if (followUserDoc.exists()) {
+                  const data = followUserDoc.data();
+                  return {
+                    uid: userId,
+                    displayName: data.displayName || "ユーザー",
+                    avatarUrl: data.avatarUrl || "",
+                  };
+                }
+                return null;
+              })
+            );
+            setFollowingUsers(usersData.filter(u => u !== null));
+          } catch (error) {
+            console.error("フォロー一覧取得エラー:", error);
+            setFollowingUsers([]);
+          }
+        } else {
+          setFollowingUsers([]);
+        }
+      } else {
+        setFollowingUsers([]);
+      }
+      setLoadingFollowing(false);
+    }, (error) => {
+      console.error("フォロー一覧取得エラー:", error);
+      setFollowingUsers([]);
+      setLoadingFollowing(false);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
 
   // 共通のテキストスタイル
   const textProps = {
@@ -85,6 +142,61 @@ export default function Sidebar({ isOpen, toggleMenu }: Props) {
           </ListItemButton>
         </ListItem>
 
+        {/* コミュニティー */}
+        <ListItem disablePadding>
+          <ListItemButton component={Link} to="/communities" onClick={toggleMenu}>
+            <ListItemIcon sx={{ color: "#bbb", minWidth: 40 }}>
+              <GroupIcon />
+            </ListItemIcon>
+            <ListItemText primary="コミュニティー" {...textProps} />
+          </ListItemButton>
+        </ListItem>
+
+        {/* フォロー中 */}
+        {user && (
+          <ListItem disablePadding>
+            <ListItemButton onClick={() => setOpenFollowing(!openFollowing)}>
+              <ListItemIcon sx={{ color: "#bbb", minWidth: 40 }}>
+                <PersonIcon />
+              </ListItemIcon>
+              <ListItemText primary="フォロー中" {...textProps} />
+              {openFollowing ? <ExpandLess /> : <ExpandMore />}
+            </ListItemButton>
+          </ListItem>
+        )}
+
+        {/* フォロー中展開部分 */}
+        {user && (
+          <Collapse in={openFollowing} timeout="auto" unmountOnExit>
+            <List component="div" disablePadding>
+              {!loadingFollowing && followingUsers.length > 0 ? (
+                followingUsers.map((followUser) => (
+                  <ListItem disablePadding key={followUser.uid} sx={{ pl: 4 }}>
+                    <ListItemButton
+                      component={Link}
+                      to={`/user/${followUser.uid}`}
+                      onClick={toggleMenu}
+                    >
+                      <ListItemIcon sx={{ color: "#bbb", minWidth: 40 }}>
+                        <Avatar src={followUser.avatarUrl} sx={{ width: 24, height: 24 }} />
+                      </ListItemIcon>
+                      <ListItemText primary={followUser.displayName} {...textProps} />
+                    </ListItemButton>
+                  </ListItem>
+                ))
+              ) : !loadingFollowing ? (
+                <ListItem sx={{ pl: 4 }}>
+                  <ListItemText primary="フォロー中のユーザーがいません" sx={{ color: "#777" }} {...textProps} />
+                </ListItem>
+              ) : (
+                <ListItem sx={{ pl: 4 }}>
+                  <ListItemText primary="読み込み中..." sx={{ color: "#777" }} {...textProps} />
+                </ListItem>
+              )}
+            </List>
+          </Collapse>
+        )}
+
         {/* マイコミュニティー */}
         <ListItem disablePadding>
           <ListItemButton onClick={() => setOpenMyCommunities(!openMyCommunities)}>
@@ -128,66 +240,72 @@ export default function Sidebar({ isOpen, toggleMenu }: Props) {
             </ListItem>
 
             {/* 自分のコミュニティー */}
-            {!loading && communities.length > 0 && (
-              <>
-                <ListItem sx={{ pl: 4, pt: 2 }}>
-                  <ListItemText 
-                    primary="自分のコミュニティー" 
-                    sx={{ color: "#999", fontSize: "0.875rem" }} 
-                    {...textProps} 
-                  />
-                </ListItem>
-                {communities.filter(c => c.hostId === user?.uid).map((c) => (
-                  <ListItem disablePadding key={c.slug} sx={{ pl: 6 }}>
-                    <ListItemButton
-                      component={Link}
-                      to={`/r/${c.slug}`}
-                      onClick={toggleMenu}
-                    >
-                      <ListItemIcon sx={{ color: "#bbb", minWidth: 40 }}>
-                        {c.iconUrl ? (
-                          <Avatar src={c.iconUrl} sx={{ width: 24, height: 24 }} />
-                        ) : (
-                          <ForumIcon fontSize="small" />
-                        )}
-                      </ListItemIcon>
-                      <ListItemText primary={`@${c.slug}`} {...textProps} />
-                    </ListItemButton>
+            {(() => {
+              const myCommunities = communities.filter(c => c.hostId === user?.uid);
+              return myCommunities.length > 0 && (
+                <>
+                  <ListItem sx={{ pl: 4, pt: 2 }}>
+                    <ListItemText 
+                      primary="自分のコミュニティー" 
+                      sx={{ color: "#999", fontSize: "0.875rem" }} 
+                      {...textProps} 
+                    />
                   </ListItem>
-                ))}
-              </>
-            )}
+                  {myCommunities.map((c) => (
+                    <ListItem disablePadding key={c.slug} sx={{ pl: 6 }}>
+                      <ListItemButton
+                        component={Link}
+                        to={`/r/${c.slug}`}
+                        onClick={toggleMenu}
+                      >
+                        <ListItemIcon sx={{ color: "#bbb", minWidth: 40 }}>
+                          {c.iconUrl ? (
+                            <Avatar src={c.iconUrl} sx={{ width: 24, height: 24 }} />
+                          ) : (
+                            <ForumIcon fontSize="small" />
+                          )}
+                        </ListItemIcon>
+                        <ListItemText primary={`@${c.slug}`} {...textProps} />
+                      </ListItemButton>
+                    </ListItem>
+                  ))}
+                </>
+              );
+            })()}
 
             {/* 参加中のコミュニティー */}
-            {!loading && communities.length > 0 && (
-              <>
-                <ListItem sx={{ pl: 4, pt: 2 }}>
-                  <ListItemText 
-                    primary="参加中のコミュニティー" 
-                    sx={{ color: "#999", fontSize: "0.875rem" }} 
-                    {...textProps} 
-                  />
-                </ListItem>
-                {communities.filter(c => c.hostId !== user?.uid).map((c) => (
-                  <ListItem disablePadding key={c.slug} sx={{ pl: 6 }}>
-                    <ListItemButton
-                      component={Link}
-                      to={`/r/${c.slug}`}
-                      onClick={toggleMenu}
-                    >
-                      <ListItemIcon sx={{ color: "#bbb", minWidth: 40 }}>
-                        {c.iconUrl ? (
-                          <Avatar src={c.iconUrl} sx={{ width: 24, height: 24 }} />
-                        ) : (
-                          <ForumIcon fontSize="small" />
-                        )}
-                      </ListItemIcon>
-                      <ListItemText primary={`@${c.slug}`} {...textProps} />
-                    </ListItemButton>
+            {(() => {
+              const joinedCommunities = communities.filter(c => c.hostId !== user?.uid);
+              return joinedCommunities.length > 0 && (
+                <>
+                  <ListItem sx={{ pl: 4, pt: 2 }}>
+                    <ListItemText 
+                      primary="参加中のコミュニティー" 
+                      sx={{ color: "#999", fontSize: "0.875rem" }} 
+                      {...textProps} 
+                    />
                   </ListItem>
-                ))}
-              </>
-            )}
+                  {joinedCommunities.map((c) => (
+                    <ListItem disablePadding key={c.slug} sx={{ pl: 6 }}>
+                      <ListItemButton
+                        component={Link}
+                        to={`/r/${c.slug}`}
+                        onClick={toggleMenu}
+                      >
+                        <ListItemIcon sx={{ color: "#bbb", minWidth: 40 }}>
+                          {c.iconUrl ? (
+                            <Avatar src={c.iconUrl} sx={{ width: 24, height: 24 }} />
+                          ) : (
+                            <ForumIcon fontSize="small" />
+                          )}
+                        </ListItemIcon>
+                        <ListItemText primary={`@${c.slug}`} {...textProps} />
+                      </ListItemButton>
+                    </ListItem>
+                  ))}
+                </>
+              );
+            })()}
 
             {/* コミュニティがない場合 */}
             {!loading && communities.length === 0 && (

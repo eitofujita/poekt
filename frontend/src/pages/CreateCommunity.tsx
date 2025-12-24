@@ -63,7 +63,7 @@ export const CreateCommunity: React.FC = () => {
     setError(null);
 
     try {
-      await createCommunity({
+      const createdCommunity = await createCommunity({
         ...formData,
         hostId: user.uid
       });
@@ -76,8 +76,8 @@ export const CreateCommunity: React.FC = () => {
         iconUrl: ''
       });
 
-      // 作成後にコミュニティ一覧へ遷移
-      navigate('/communities');
+      // 作成後にコミュニティページへ遷移
+      navigate(`/r/${createdCommunity.slug || formData.slug}`);
     } catch (err) {
       setError('コミュニティの作成に失敗しました');
       console.error('Error creating community:', err);

@@ -21,6 +21,7 @@ import TransferWithinAStation from '@mui/icons-material/TransferWithinAStation';
 import Delete from '@mui/icons-material/Delete';
 import { Community, joinCommunity, leaveCommunity } from '../services/community';
 import { useAuth } from '../hooks/useAuth';
+import { useNavigate } from 'react-router-dom';
 
 interface CommunityCardProps {
   community: Community;
@@ -34,6 +35,7 @@ export const CommunityCard: React.FC<CommunityCardProps> = ({
   showManageOptions = false 
 }) => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [isJoining, setIsJoining] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -54,6 +56,8 @@ export const CommunityCard: React.FC<CommunityCardProps> = ({
     try {
       await joinCommunity(community.objectID, user.uid);
       onUpdate?.();
+      // 参加後にコミュニティページに遷移
+      navigate(`/r/${community.slug}`);
     } catch (error) {
       console.error('Failed to join community:', error);
       alert('コミュニティに参加できませんでした');

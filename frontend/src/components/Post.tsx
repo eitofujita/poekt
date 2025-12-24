@@ -10,6 +10,8 @@ import {
 import ThumbUpIcon from "@mui/icons-material/ThumbUp";
 import ThumbDownIcon from "@mui/icons-material/ThumbDown";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import PersonAddIcon from "@mui/icons-material/PersonAdd";
+import PersonRemoveIcon from "@mui/icons-material/PersonRemove";
 import { useState, useEffect } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { useModeratedCommunities } from "../hooks/useModeratedCommunities";
@@ -22,6 +24,8 @@ import {
   arrayUnion,
   arrayRemove,
   increment,
+  getDoc,
+  setDoc,
 } from "firebase/firestore";
 
 type PostProps = {
@@ -34,6 +38,7 @@ type PostProps = {
   communitySlug?: string;
   avatarUrl?: string;
   commentsCount?: number;
+  authorId?: string;
 };
 
 export const Post = ({
@@ -46,6 +51,7 @@ export const Post = ({
   communitySlug,
   avatarUrl,
   commentsCount = 0,
+  authorId,
 }: PostProps) => {
   const { user } = useAuth();
   const { communities, loading } = useModeratedCommunities(user?.uid);
@@ -57,6 +63,7 @@ export const Post = ({
   // ✅ 自分がいいね／バッドしているかどうか
   const [hasLiked, setHasLiked] = useState(false);
   const [hasDisliked, setHasDisliked] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false);
 
   // 🔹 Firestoreを購読
   useEffect(() => {
@@ -74,6 +81,48 @@ export const Post = ({
     });
     return () => unsub();
   }, [id, user]);
+
+  // フォロー状態を確認
+  useEffect(() => {
+    if (!user || !authorId || user.uid === authorId) return;
+    
+    const checkFollowing = async () => {
+      const userDoc = await getDoc(doc(db, "users", user.uid));
+      if (userDoc.exists()) {
+        const following = userDoc.data().following || [];
+        setIsFollowing(following.includes(authorId));
+      }
+    };
+    checkFollowing();
+  }, [user, authorId]);
+
+  // フォロー/アンフォロー処理
+  const handleFollow = async () => {
+    if (!user || !authorId || user.uid === authorId) return;
+    
+    const userRef = doc(db, "users", user.uid);
+    const userDoc = await getDoc(userRef);
+    
+    if (userDoc.exists()) {
+      const following = userDoc.data().following || [];
+      if (isFollowing) {
+        await updateDoc(userRef, {
+          following: arrayRemove(authorId),
+        });
+        setIsFollowing(false);
+      } else {
+        await updateDoc(userRef, {
+          following: arrayUnion(authorId),
+        });
+        setIsFollowing(true);
+      }
+    } else {
+      await setDoc(userRef, {
+        following: [authorId],
+      });
+      setIsFollowing(true);
+    }
+  };
 
   // 🔹 いいね処理（トグル式）
   const handleLike = async () => {
@@ -149,15 +198,34 @@ export const Post = ({
         }
         title={
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <Typography
-              sx={{
-                fontWeight: "bold",
-                color: "#f0f0f0",
-                fontSize: "0.95rem",
-              }}
-            >
-              {username}
-            </Typography>
+            {authorId ? (
+              <Link
+                to={`/user/${authorId}`}
+                style={{ textDecoration: "none" }}
+              >
+                <Typography
+                  sx={{
+                    fontWeight: "bold",
+                    color: "#4dabf5",
+                    fontSize: "0.95rem",
+                    cursor: "pointer",
+                    "&:hover": { textDecoration: "underline" },
+                  }}
+                >
+                  {username}
+                </Typography>
+              </Link>
+            ) : (
+              <Typography
+                sx={{
+                  fontWeight: "bold",
+                  color: "#f0f0f0",
+                  fontSize: "0.95rem",
+                }}
+              >
+                {username}
+              </Typography>
+            )}
             {communityName && (
               <Typography
                 variant="body2"
@@ -172,6 +240,18 @@ export const Post = ({
               >
                 @{communityName}
               </Typography>
+            )}
+            {user && authorId && user.uid !== authorId && (
+              <IconButton
+                onClick={handleFollow}
+                size="small"
+                sx={{ 
+                  color: isFollowing ? "#4caf50" : "#bbb",
+                  ml: "auto"
+                }}
+              >
+                {isFollowing ? <PersonRemoveIcon fontSize="small" /> : <PersonAddIcon fontSize="small" />}
+              </IconButton>
             )}
           </Box>
         }

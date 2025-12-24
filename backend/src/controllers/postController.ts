@@ -29,6 +29,8 @@ export async function getAllPosts(req: Request, res: Response) {
           title: data.title,
           content: data.content,
           username: data.username,
+          uid: data.uid,
+          avatarUrl: data.avatarUrl,
           communitySlug: data.communitySlug,
           createdAt: data.createdAt,
           likes: data.likes || 0,

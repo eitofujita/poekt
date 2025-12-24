@@ -19,6 +19,7 @@ import CreatePostPage from "./pages/CreatePostPage";
 import { AuthProvider } from "./contexts/AuthContext";
 import CommentPage from "./pages/CommentPage";
 import { Communities } from "./pages/Communities";
+import UserProfile from "./pages/UserProfile";
 
 const darkishTheme = createTheme({
   palette: {
@@ -84,6 +85,7 @@ function App() {
                 <Route path="/r/:slug" element={<CommunityPage />} />
                 <Route path="/r/:slug/create-post" element={<CreatePostPage />} />
                 <Route path="/profile" element={<Profile />} />
+                <Route path="/user/:userId" element={<UserProfile />} />
                 <Route path="/login" element={<Login />} />
               </Routes>
               </AuthProvider>

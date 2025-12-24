@@ -11,6 +11,7 @@ import {
   Box,
   TextField,
   Button,
+  Chip,
 } from "@mui/material";
 import { useAuth } from "../hooks/useAuth";
 
@@ -22,6 +23,8 @@ export default function CreatePostPage() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [community, setCommunity] = useState<any>(null);
+  const [tagInput, setTagInput] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
 
  
   useEffect(() => {
@@ -48,6 +51,7 @@ export default function CreatePostPage() {
         communityIcon: community.iconUrl || "", 
         title,
         content,
+        tags: tags,
         uid: user.uid,
         username: user.displayName || "",
         avatarUrl: user.photoURL || "",
@@ -105,7 +109,7 @@ export default function CreatePostPage() {
             onChange={(e) => setContent(e.target.value)}
             required
             sx={{
-              mb: 3,
+              mb: 2,
               textarea: { color: "#fff" },
               label: { color: "#bbb" },
               "& .MuiOutlinedInput-root": {
@@ -114,6 +118,41 @@ export default function CreatePostPage() {
               },
             }}
           />
+
+          <Box sx={{ mb: 2 }}>
+            <TextField
+              fullWidth
+              variant="outlined"
+              label="タグ（Enterで追加）"
+              value={tagInput}
+              onChange={(e) => setTagInput(e.target.value)}
+              onKeyPress={(e) => {
+                if (e.key === "Enter" && tagInput.trim() && !tags.includes(tagInput.trim())) {
+                  e.preventDefault();
+                  setTags([...tags, tagInput.trim()]);
+                  setTagInput("");
+                }
+              }}
+              sx={{
+                input: { color: "#fff" },
+                label: { color: "#bbb" },
+                "& .MuiOutlinedInput-root": {
+                  "& fieldset": { borderColor: "#555" },
+                  "&:hover fieldset": { borderColor: "#888" },
+                },
+              }}
+            />
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
+              {tags.map((tag, index) => (
+                <Chip
+                  key={index}
+                  label={tag}
+                  onDelete={() => setTags(tags.filter((_, i) => i !== index))}
+                  sx={{ backgroundColor: "#1976d2", color: "#fff" }}
+                />
+              ))}
+            </Box>
+          </Box>
 
           <Button type="submit" variant="contained" color="primary" fullWidth disabled={!community}>
             投稿する
