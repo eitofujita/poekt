@@ -1,7 +1,7 @@
 [
   {
-     "_comment": "デプロイ後はhttps://your-app.web.appを追加する必要があります。",
-    "origin": ["http://localhost:5173"], 
+     "_comment": "デプロイ後はhttps://your-app.web.appを追加する必要がある",
+    "origin": ["http://localhost:5173"],   
     "method": ["GET", "POST", "PUT", "HEAD", "DELETE"],
     "maxAgeSeconds": 3600,
     "responseHeader": ["Content-Type", "x-goog-meta-*"]
